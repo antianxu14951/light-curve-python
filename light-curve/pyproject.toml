@@ -1,36 +1,95 @@
-     1|[build-system]
-     2|requires = ["maturin>=1.0,<2.0"]
-     3|build-backend = "maturin"
-     4|
-     5|[project]
-     6|name = "light-curve"
-     7|dependencies = ["numpy"]
-     8|requires-python = ">=3.10"
-     9|classifiers = [
-    10|    "Intended Audience :: Science/Research",
-    11|    "License :: OSI Approved :: MIT License",
-    12|    "Programming Language :: Python",
-    13|    "Programming Language :: Python :: 3 :: Only",
-    14|    "Programming Language :: Python :: 3.10",
-    15|    "Programming Language :: Python :: 3.11",
-    16|    "Programming Language :: Python :: 3.12",
-    17|    "Programming Language :: Python :: 3.13",
-    18|    "Programming Language :: Python :: 3.14",
-    19|    "Programming Language :: Rust",
-    20|    "Topic :: Scientific/Engineering :: Astronomy",
-    21|]
-    22|# We load these from Cargo.toml
-    23|dynamic = [
-    24|    "authors",
-    25|    "description",
-    26|    "license",
-    27|    "readme",
-    28|    "version",
-    29|]
-    30|
-    31|[dependency-groups]
-    38|# Testing environment    39|test = [    40|    "pytest",    41|    "markdown-pytest",    42|    "pytest-benchmark",    43|    "pytest-subtests>=0.10",    44|    "iminuit>=2.21,<3",    45|    "numpy",    46|    "pyarrow<=20", # Because of manylinux2014 support    47|    "arro3-core",    48|    "nanoarrow",    49|    "polars",    50|    "nested-pandas",    51|    "s3fs",    52|    "universal-pathlib",    53|    "scipy",    54|    "cesium",    55|    "joblib",    56|    "pandas<2.3.3",  # >=2.3.3 has no manylinux_2_17 wheels, only manylinux_2_28    57|]    58|dev = [    59|    "pytest",    60|    "markdown-pytest",    61|    "pytest-benchmark",    62|    "pytest-subtests>=0.10",    63|    "iminuit>=2.21,<3",    64|    "numpy",    65|    "pyarrow",    66|    "arro3-core",    67|    "nanoarrow",    68|    "polars",    69|    "nested-pandas",    70|    "s3fs",    71|    "universal-pathlib",    72|    "scipy",    73|    "astropy",    74|    "cesium",    75|    "joblib",    76|    "pandas",    77|    "ruff",    78|]    79|# cesium, iminuit, nanoarrow, polars don't support free-threading yet
-[project.optional-dependencies]
-    33|full = [    34|    "iminuit>=2.21,<3",    35|    "scipy<2",    36|]    37|
+[build-system]
+requires = [ "maturin>=1.0,<2.0",]
+build-backend = "maturin"
 
-    80|dev-free-threading = [    81|    "pytest",    82|    "markdown-pytest",    83|    "pytest-benchmark",    84|    "pytest-subtests>=0.10",    85|    "numpy",    86|    "pyarrow",    87|    "arro3-core",    88|    "nested-pandas",    89|    "s3fs",    90|    "universal-pathlib",    91|    "scipy",    92|    "joblib",    93|    "pandas",    94|    "ruff",    95|]    96|    97|[tool.maturin]    98|# It asks to use Cargo.lock to make the build reproducible    99|locked = true   100|   101|[tool.maturin.target.aarch64-apple-darwin]   102|# I belive Rust requires it   103|macos-deployment-target = "11.0"   104|   105|[tool.maturin.target.x86_64-apple-darwin]   106|# Default is 10.7, but we need 10.9 for Ceres   107|macos-deployment-target = "10.9"   108|   109|[tool.black]   110|line-length = 120   111|target-version = ["py310"]   112|include = '\.py$'   113|exclude = '''   114|     /(   115|         docs   116|       | dist   117|       | target   118|       | tests/light-curve-test-data   119|       | wheelhouse   120|       | \.benchmarks   121|       | \.idea   122|       | \.mypy_cache   123|       | \.pytest_cache   124|       | \.tox   125|       | _build   126|     )/   127| '''   128|   129|[tool.ruff]   130|line-length = 120   131|exclude = [   132|    "docs",   133|    "dist",   134|    "target",   135|    "tests/light-curve-test-data",   136|    "wheelhouse",   137|    ".benchmarks",   138|    ".idea",   139|    ".mypy_cache",   140|    ".pytest_cache",   141|    ".tox",   142|    "_build",   143|]   144|target-version = "py310"   145|   146|[tool.ruff.lint]   147|select = [   148|    # Pyflakes   149|    "F",   150|    # Pycodestyle   151|    "E",   152|    "W",   153|    # isort   154|    "I001",   155|    # Numpy v2.0 compatibility   156|    "NPY201",   157|]   158|   159|[tool.ruff.lint.per-file-ignores]   160|# Unused and star imports   161|"light_curve/__init__.py" = ["F401", "F403", "I001"]   162|"light_curve/light_curve_ext.py" = ["F403", "F405"]   163|"light_curve/light_curve_py/__init__.py" = ["F403"]   164|"light_curve/light_curve_py/features/rainbow/__init__.py" = ["F403"]   165|   166|[tool.pytest.ini_options]   167|minversion = "6.0"   168|# requires pytest-benchmark   169|addopts = "-ra --import-mode=append --benchmark-min-time=0.1 --benchmark-max-time=5.0 --benchmark-sort=mean --benchmark-disable"   170|testpaths = [   171|    "tests/",   172|    "README.md", # requires markdown-pytest   173|]   174|markers = [   175|    "nobs: marks benchmarks for different numbers of observations (deselect with '-m \"not nobs\"')",   176|    "multi: marks multiprocessing benchmarks (deselect with '-m \"not multi\"')",   177|]   178|   179|[tool.tox]   180|legacy_tox_ini = """   181|[tox]   182|envlist = py{310,311,312,313,313t,314,314t}-{base,test}   183|isolated_build = True   184|   185|[testenv:py{310,311,312,313,313t,314,314t}-base]   186|change_dir = {envtmpdir}   187|extras =   188|commands =   189|    python -c 'import light_curve'   190|set_env =   191|    CARGO_TARGET_DIR = {tox_root}/target   192|   193|[testenv:py{310,311,312,313,314}-test]   194|extras = dev   195|commands =   196|    pytest README.md tests/ light_curve/   197|    ruff check .   198|set_env =   199|    CARGO_TARGET_DIR = {tox_root}/target   200|   201|[testenv:py{313,314}t-test]   202|extras = dev-free-threading   203|commands =   204|    pytest README.md tests/ light_curve/ \   205|        --ignore tests/test_w_bench.py \   206|        --ignore tests/light_curve_py/features/test_rainbow.py \   207|        --deselect README.md::test_rainbow_fit_example \   208|        --deselect README.md::test_many_polars \   209|        --deselect tests/light_curve_ext/test_feature.py::test_many_nanoarrow \   210|        --deselect tests/light_curve_ext/test_feature.py::test_many_polars   211|    ruff check .   212|set_env =   213|    CARGO_TARGET_DIR = {tox_root}/target   214|"""   215|   216|   217|[tool.cibuildwheel]   218|# Default is "pip", but it is recommended to use "build"   219|build-frontend = "build"   220|   221|# - Set PATH to include Rust.   222|# - Set maturin build options, including LICU_ADDITIONAL_FEATURES which may be passed through CIBW_ENVIRONMENT_PASS_LINUX   223|environment = { "PATH" = "$PATH:$HOME/.cargo/bin", "MATURIN_PEP517_ARGS" = "--locked --no-default-features --features=abi3,ceres-system,gsl,mimalloc" }   224|   225|# We use our own images which include Rust and GSL   226|# Manylinux CPython   227|manylinux-aarch64-image = "ghcr.io/light-curve/base-docker-images/manylinux2014_aarch64"   228|manylinux-x86_64-image = "ghcr.io/light-curve/base-docker-images/manylinux2014_x86_64"   229|# Manylinux PyPy   230|manylinux-pypy_aarch64-image = "ghcr.io/light-curve/base-docker-images/manylinux2014_aarch64"   231|manylinux-pypy_x86_64-image = "ghcr.io/light-curve/base-docker-images/manylinux2014_x86_64"   232|# Musllinux   233|musllinux-aarch64-image = "ghcr.io/light-curve/base-docker-images/musllinux_1_2_aarch64"   234|musllinux-x86_64-image = "ghcr.io/light-curve/base-docker-images/musllinux_1_2_x86_64"   235|   236|[tool.cibuildwheel.macos]   237|before-all = [   238|    # Install Rust   239|    "curl https://sh.rustup.rs -sSf | sh -s -- --default-toolchain stable -y",   240|    # Install GSL   241|    "brew install ceres-solver gsl",   242|]   243|# ceres-solver links against libgcc_s.1.1.dylib from Homebrew GCC;   244|# set DYLD_LIBRARY_PATH so maturin's internal delocate-wheel call can find it   245|environment = { "DYLD_LIBRARY_PATH" = "$(brew --prefix gcc)/lib/gcc/current" }   246|   247|[tool.cibuildwheel.windows]   248|# Install Ceres and GSL via vcpkg (pre-installed on GitHub Actions Windows runners)   249|# Binary packages are cached in the CI workflow to avoid long rebuild times.   250|before-all = [   251|    # Install Rust   252|    "curl -sSf https://win.rustup.rs/x86_64 -o rustup-init.exe && rustup-init.exe -y --default-toolchain stable --no-modify-path",   253|    # Install Ceres and GSL   254|    "vcpkg install ceres:x64-windows-static-md gsl:x64-windows-static-md",   255|]   256|environment = { "PATH" = "$PATH:$HOME/.cargo/bin", "MATURIN_PEP517_ARGS" = "--locked --no-default-features --features=abi3,ceres-system,gsl,mimalloc", "VCPKG_ROOT" = "C:/vcpkg", "VCPKGRS_TRIPLET" = "x64-windows-static-md", "LIB" = "C:/vcpkg/installed/x64-windows-static-md/lib;$LIB" }   257|   258|# Build with Intel MKL on Linux x86_64   259|[[tool.cibuildwheel.overrides]]   260|select = "*linux_x86_64"   261|# We'd like to use MKL for x86_64   262|environment = { "PATH" = "$PATH:$HOME/.cargo/bin", "MATURIN_PEP517_ARGS" = "--locked --no-default-features --features=abi3,ceres-system,mkl,gsl,mimalloc" }   263|   264|# Test   265|# We use platforms natively available on GitHub Actions and skip Windows because it doesn't support all the features   266|[[tool.cibuildwheel.overrides]]   267|select = "cp*-manylinux_x86_64 cp*-macosx*"   268|test-command = "pytest {package}/README.md {package}/light_curve/ {package}/tests/"   269|test-extras = ["test"]   270|
+[project]
+name = "light-curve"
+dependencies = [ "numpy",]
+requires-python = ">=3.10"
+classifiers = [ "Intended Audience :: Science/Research", "License :: OSI Approved :: MIT License", "Programming Language :: Python", "Programming Language :: Python :: 3 :: Only", "Programming Language :: Python :: 3.10", "Programming Language :: Python :: 3.11", "Programming Language :: Python :: 3.12", "Programming Language :: Python :: 3.13", "Programming Language :: Python :: 3.14", "Programming Language :: Rust", "Topic :: Scientific/Engineering :: Astronomy",]
+dynamic = [ "authors", "description", "license", "readme", "version",]
+
+[dependency-groups]
+test = [ "pytest", "markdown-pytest", "pytest-benchmark", "pytest-subtests>=0.10", "iminuit>=2.21,<3", "numpy", "pyarrow<=20", "arro3-core", "nanoarrow", "polars", "nested-pandas", "s3fs", "universal-pathlib", "scipy", "cesium", "joblib", "pandas<2.3.3",]
+dev = [ "pytest", "markdown-pytest", "pytest-benchmark", "pytest-subtests>=0.10", "iminuit>=2.21,<3", "numpy", "pyarrow", "arro3-core", "nanoarrow", "polars", "nested-pandas", "s3fs", "universal-pathlib", "scipy", "astropy", "cesium", "joblib", "pandas", "ruff",]
+
+[tool.maturin]
+locked = true
+
+[tool.black]
+line-length = 120
+target-version = [ "py310",]
+include = "\\.py$"
+exclude = "     /(\n         docs\n       | dist\n       | target\n       | tests/light-curve-test-data\n       | wheelhouse\n       | \\.benchmarks\n       | \\.idea\n       | \\.mypy_cache\n       | \\.pytest_cache\n       | \\.tox\n       | _build\n     )/\n "
+
+[tool.ruff]
+line-length = 120
+exclude = [ "docs", "dist", "target", "tests/light-curve-test-data", "wheelhouse", ".benchmarks", ".idea", ".mypy_cache", ".pytest_cache", ".tox", "_build",]
+target-version = "py310"
+
+[tool.tox]
+legacy_tox_ini = "[tox]\nenvlist = py{310,311,312,313,313t,314,314t}-{base,test}\nisolated_build = True\n\n[testenv:py{310,311,312,313,313t,314,314t}-base]\nchange_dir = {envtmpdir}\nextras =\ncommands =\n    python -c 'import light_curve'\nset_env =\n    CARGO_TARGET_DIR = {tox_root}/target\n\n[testenv:py{310,311,312,313,314}-test]\nextras = dev\ncommands =\n    pytest README.md tests/ light_curve/\n    ruff check .\nset_env =\n    CARGO_TARGET_DIR = {tox_root}/target\n\n[testenv:py{313,314}t-test]\nextras = dev-free-threading\ncommands =\n    pytest README.md tests/ light_curve/ --ignore tests/test_w_bench.py --ignore tests/light_curve_py/features/test_rainbow.py --deselect README.md::test_rainbow_fit_example --deselect README.md::test_many_polars --deselect tests/light_curve_ext/test_feature.py::test_many_nanoarrow --deselect tests/light_curve_ext/test_feature.py::test_many_polars\n    ruff check .\nset_env =\n    CARGO_TARGET_DIR = {tox_root}/target\n"
+
+[tool.cibuildwheel]
+build-frontend = "build"
+manylinux-aarch64-image = "ghcr.io/light-curve/base-docker-images/manylinux2014_aarch64"
+manylinux-x86_64-image = "ghcr.io/light-curve/base-docker-images/manylinux2014_x86_64"
+manylinux-pypy_aarch64-image = "ghcr.io/light-curve/base-docker-images/manylinux2014_aarch64"
+manylinux-pypy_x86_64-image = "ghcr.io/light-curve/base-docker-images/manylinux2014_x86_64"
+musllinux-aarch64-image = "ghcr.io/light-curve/base-docker-images/musllinux_1_2_aarch64"
+musllinux-x86_64-image = "ghcr.io/light-curve/base-docker-images/musllinux_1_2_x86_64"
+[[tool.cibuildwheel.overrides]]
+select = "*linux_x86_64"
+
+[tool.cibuildwheel.overrides.environment]
+PATH = "$PATH:$HOME/.cargo/bin"
+MATURIN_PEP517_ARGS = "--locked --no-default-features --features=abi3,ceres-system,mkl,gsl,mimalloc"
+[[tool.cibuildwheel.overrides]]
+select = "cp*-manylinux_x86_64 cp*-macosx*"
+test-command = "pytest {package}/README.md {package}/light_curve/ {package}/tests/"
+test-extras = [ "test",]
+
+[project.optional-dependencies]
+full = [ "iminuit>=2.21,<3", "scipy<2",]
+dev-free-threading = [ "pytest", "markdown-pytest", "pytest-benchmark", "pytest-subtests>=0.10", "numpy", "pyarrow", "arro3-core", "nested-pandas", "s3fs", "universal-pathlib", "scipy", "joblib", "pandas", "ruff",]
+
+[tool.ruff.lint]
+select = [ "F", "E", "W", "I001", "NPY201",]
+
+[tool.pytest.ini_options]
+minversion = "6.0"
+addopts = "-ra --import-mode=append --benchmark-min-time=0.1 --benchmark-max-time=5.0 --benchmark-sort=mean --benchmark-disable"
+testpaths = [ "tests/", "README.md",]
+markers = [ "nobs: marks benchmarks for different numbers of observations (deselect with '-m \"not nobs\"')", "multi: marks multiprocessing benchmarks (deselect with '-m \"not multi\"')",]
+
+[tool.cibuildwheel.environment]
+PATH = "$PATH:$HOME/.cargo/bin"
+MATURIN_PEP517_ARGS = "--locked --no-default-features --features=abi3,ceres-system,gsl,mimalloc"
+
+[tool.cibuildwheel.macos]
+before-all = [ "curl https://sh.rustup.rs -sSf | sh -s -- --default-toolchain stable -y", "brew install ceres-solver gsl",]
+
+[tool.cibuildwheel.windows]
+before-all = [ "curl -sSf https://win.rustup.rs/x86_64 -o rustup-init.exe && rustup-init.exe -y --default-toolchain stable --no-modify-path", "vcpkg install ceres:x64-windows-static-md gsl:x64-windows-static-md",]
+
+[tool.maturin.target.aarch64-apple-darwin]
+macos-deployment-target = "11.0"
+
+[tool.maturin.target.x86_64-apple-darwin]
+macos-deployment-target = "10.9"
+
+[tool.ruff.lint.per-file-ignores]
+"light_curve/__init__.py" = [ "F401", "F403", "I001",]
+"light_curve/light_curve_ext.py" = [ "F403", "F405",]
+"light_curve/light_curve_py/__init__.py" = [ "F403",]
+"light_curve/light_curve_py/features/rainbow/__init__.py" = [ "F403",]
+
+[tool.cibuildwheel.macos.environment]
+DYLD_LIBRARY_PATH = "$(brew --prefix gcc)/lib/gcc/current"
+
+[tool.cibuildwheel.windows.environment]
+PATH = "$PATH:$HOME/.cargo/bin"
+MATURIN_PEP517_ARGS = "--locked --no-default-features --features=abi3,ceres-system,gsl,mimalloc"
+VCPKG_ROOT = "C:/vcpkg"
+VCPKGRS_TRIPLET = "x64-windows-static-md"
+LIB = "C:/vcpkg/installed/x64-windows-static-md/lib;$LIB"
